@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D ASCII Butterfly</title>
+<style>
+  body {
+    margin: 0;
+    background: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  pre {
+    font-family: 'Courier New', Courier, monospace;
+    font-size: clamp(7px, 2.1vw, 15px);
+    line-height: 0.95;
+    letter-spacing: 1px;
+    user-select: none;
+  }
+</style>
+</head>
+<body>
+<pre id="screen"></pre>
+<script>
+const screen = document.getElementById('screen');
+const CHARS = " .:-=+*#%@";
+const width = 76, height = 38;
+let t = 0;
+
+function getColor(rNorm) {
+  if (rNorm < 0.15) return "#ffd700"; // Золотистое тельце
+  if (rNorm < 0.45) return "#0055ff"; // Насыщенный синий
+  if (rNorm < 0.75) return "#00bbff"; // Ярко-голубой
+  return "#aaddff";                   // Светло-голубые края
+}
+
+function render() {
+  const buffer = Array.from({ length: height }, () => Array(width).fill(" "));
+  const zBuffer = Array.from({ length: height }, () => Array(width).fill(-999));
+
+  const flap = Math.sin(t * 3.0) * 0.85;
+  const rotY = Math.sin(t * 0.7) * 0.6;
+  const rotX = 0.4;
+
+  const steps = 180;
+  for (let i = 0; i < steps; i++) {
+    const theta = (i / steps) * 2 * Math.PI;
+    const rMax = Math.exp(Math.sin(theta)) - 2 * Math.cos(4 * theta) + Math.pow(Math.sin((2 * theta - Math.PI) / 24), 5);
+
+    for (let j = 1; j < 25; j++) {
+      const rNorm = j / 24.0;
+      const r = rMax * rNorm;
+      const x0 = r * Math.cos(theta);
+      const y0 = r * Math.sin(theta);
+
+      const side = x0 >= 0 ? 1 : -1;
+      const wingAngle = flap * side;
+      const x1 = x0 * Math.cos(wingAngle);
+      const z1 = Math.abs(x0) * Math.sin(flap);
+
+      const x2 = x1 * Math.cos(rotY) + z1 * Math.sin(rotY);
+      const z2 = -x1 * Math.sin(rotY) + z1 * Math.cos(rotY);
+
+      const y2 = y0 * Math.cos(rotX) - z2 * Math.sin(rotX);
+      const z3 = y0 * Math.sin(rotX) + z2 * Math.cos(rotX) + 6.0;
+
+      const scale = 32.0 / z3;
+      const px = Math.floor(width / 2 + x2 * scale * 1.8);
+      const py = Math.floor(height / 2 - y2 * scale * 0.9);
+
+      if (px >= 0 && px < width && py >= 0 && py < height) {
+        if (-z3 > zBuffer[py][px]) {
+          zBuffer[py][px] = -z3;
+          const lum = Math.floor((Math.sin(rNorm * 3 + t) + 1) * 4.5);
+          const char = CHARS[Math.max(0, Math.min(CHARS.length - 1, lum))];
+          const color = getColor(rNorm);
+          buffer[py][px] = `<span style="color:${color}">${char}</span>`;
+        }
+      }
+    }
+  }
+
+  screen.innerHTML = buffer.map(row => row.join("")).join("\n");
+  t += 0.06;
+  requestAnimationFrame(render);
+}
+render();
+</script>
+</body>
+</html>
